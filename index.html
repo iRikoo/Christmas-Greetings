@@ -109,7 +109,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   .open-btn[disabled] { visibility: hidden; }
-  .open-btn:focus-visible, .reseal:focus-visible {
+  .open-btn:focus-visible, .reseal:focus-visible, .music:focus-visible {
     outline: 4px solid var(--snow);
     outline-offset: 5px;
   }
@@ -186,6 +186,20 @@
     padding: 15px 22px 13px;
     cursor: pointer;
   }
+  .actions { display: flex; gap: 10px; }
+  .music {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    padding: 0;
+    color: var(--mustard);
+    background: none;
+    border: 2px solid currentColor;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .music[aria-pressed="true"] .off { display: none; }
+  .music[aria-pressed="false"] { color: var(--mint); }
   .reseal:hover { background: #F7C661; }
   [hidden] { display: none !important; }
 
@@ -197,9 +211,61 @@
     pointer-events: none;
     opacity: 0;
   }
+
+  /* ---------- Loading cover ---------- */
+  #loader {
+    position: fixed; inset: 0; z-index: 2147483647;
+    display: grid; place-content: center; justify-items: center; gap: 18px;
+    padding: 16px; text-align: center;
+    color: var(--snow, #FBFDFC); background: var(--page, #0B4034);
+    /* Safety net: if the script never runs, the cover is gone and untappable by 4.9s. */
+    animation: loaderGone .4s linear 4.5s forwards;
+  }
+  .loaderScene { display: block; width: min(62vmin, 260px); height: auto; overflow: visible; }
+  .loaderText { font: 400 19px/1.3 "Sansita", "Trebuchet MS", sans-serif; }
+  .loaderPart, .loaderBauble, .loaderStar { transform-box: fill-box; transform-origin: 50% 100%; }
+  .loaderPart   { animation: loaderGrow .42s cubic-bezier(.3,1.5,.5,1) both; }
+  .loaderBauble { transform-origin: 50% 50%; animation: loaderPop .3s cubic-bezier(.3,1.8,.5,1) both; }
+  .loaderStar   { transform-origin: 50% 50%; animation: loaderLand .45s cubic-bezier(.4,0,.4,1.4) 1.3s both; }
+
+  @keyframes loaderGrow { from { opacity: 0; transform: translateY(14px) scale(.3); } }
+  @keyframes loaderPop  { from { opacity: 0; transform: scale(0); } }
+  @keyframes loaderLand { from { opacity: 0; transform: translateY(-60px) rotate(-140deg) scale(.6); } }
+  @keyframes loaderGone { to { opacity: 0; visibility: hidden; } }
+  @keyframes loaderLift { to { transform: translateY(-28px) scale(1.14); } }
+
+  /* Exit: the tree lifts towards you while the cover fades off the envelope. */
+  #loader.loaderOut { animation: loaderGone .45s ease-in forwards; }
+  .loaderOut .loaderScene { animation: loaderLift .45s ease-in forwards; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loaderPart, .loaderBauble, .loaderStar { animation: none; }
+    #loader.loaderOut { animation-duration: .2s; }
+    .loaderOut .loaderScene { animation: none; }
+  }
 </style>
 </head>
 <body>
+
+<div id="loader">
+  <svg class="loaderScene" viewBox="0 0 200 230" aria-hidden="true">
+    <g class="loaderPart"><ellipse cx="100" cy="218" rx="70" ry="9" fill="#FBFDFC"/></g>
+    <g class="loaderPart" style="animation-delay:.08s"><rect x="88" y="186" width="24" height="32" fill="#CF2B2B"/></g>
+    <g fill="#A9D6C5" stroke="#0B4034" stroke-width="4" stroke-linejoin="round">
+      <path class="loaderPart" style="animation-delay:.2s" d="M100 92L174 190Q100 210 26 190Z"/>
+      <path class="loaderPart" style="animation-delay:.45s" d="M100 62L158 142Q100 160 42 142Z"/>
+      <path class="loaderPart" style="animation-delay:.7s" d="M100 36L142 96Q100 110 58 96Z"/>
+    </g>
+    <circle class="loaderBauble" style="animation-delay:1s" cx="64" cy="183" r="9" fill="#CF2B2B"/>
+    <circle class="loaderBauble" style="animation-delay:1.06s" cx="106" cy="189" r="8" fill="#EDB23C"/>
+    <circle class="loaderBauble" style="animation-delay:1.12s" cx="143" cy="180" r="9" fill="#FBFDFC"/>
+    <circle class="loaderBauble" style="animation-delay:1.18s" cx="80" cy="134" r="8" fill="#EDB23C"/>
+    <circle class="loaderBauble" style="animation-delay:1.24s" cx="121" cy="137" r="9" fill="#CF2B2B"/>
+    <circle class="loaderBauble" style="animation-delay:1.3s" cx="103" cy="88" r="8" fill="#CF2B2B"/>
+    <path class="loaderStar" fill="#EDB23C" d="M100 10L107 27L125 28L111 40L116 58L100 48L84 58L89 40L75 28L93 27Z"/>
+  </svg>
+  <p class="loaderText" role="status">Your card is on its way</p>
+</div>
 
 <canvas class="snow" id="snow" aria-hidden="true"></canvas>
 
@@ -266,7 +332,16 @@
 
   <div class="below">
     <p id="hint">Tap the envelope to open it</p>
-    <button class="reseal" id="reseal" type="button" aria-describedby="message" hidden>Seal it back up</button>
+    <div class="actions" id="actions" hidden>
+      <button class="reseal" id="reseal" type="button" aria-describedby="message">Seal it back up</button>
+      <button class="music" id="music" type="button" aria-label="Music" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>
+          <ellipse cx="6.2" cy="18" rx="3.4" ry="2.8" fill="currentColor"/><ellipse cx="17.2" cy="16" rx="3.4" ry="2.8" fill="currentColor"/>
+          <path class="off" d="M3 3L21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
   </div>
 </main>
 
@@ -429,10 +504,124 @@ function drawGreeting() {
   return GREETINGS[lastDrawn];
 }
 
+/* ---------- Music ----------
+   Traditional carols, all long out of copyright, played by a little music box
+   made from plain tones, so there are no audio files to load.
+   Tunes are note:beats, chords are name:beats, "up" shifts the key in semitones. */
+const SONGS = [
+  { name: "Jingle Bells", bpm: 184, up: 5, pickup: 0,
+    tune: "E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4",
+    chords: "C:2 C:2 C:2 C:2 C:2 C:2 C:2 C:2 F:2 F:2 C:2 C:2 D:2 D:2 G:2 G:2 C:2 C:2 C:2 C:2 C:2 C:2 C:2 C:2 F:2 F:2 C:2 C:2 G:2 G:2 C:4" },
+  { name: "We Wish You a Merry Christmas", bpm: 160, up: 12, pickup: 1,
+    tune: "D4:1 G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1 A4:1 A4:.5 B4:.5 A4:.5 G4:.5 F#4:1 D4:1 D4:1 B4:1 B4:.5 C5:.5 B4:.5 A4:.5 G4:1 E4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1 G4:2 D4:1 G4:1 G4:1 G4:1 F#4:2 F#4:1 G4:1 F#4:1 E4:1 D4:2 A4:1 B4:1 A4:1 G4:1 D5:1 D4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1 G4:3",
+    chords: "G:3 C:3 A:3 D:3 G:3 Em:3 C:1 D:2 G:3 G:3 D:3 Em:3 D:3 G:3 G:3 C:1 D:2 G:3" },
+  { name: "Deck the Halls", bpm: 168, up: 12, pickup: 0,
+    tune: "G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4:1 B3:1 C4:2 G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 D4:.5 E4:.5 F4:.5 D4:.5 E4:1.5 D4:.5 C4:1 B3:1 C4:2 D4:1.5 E4:.5 F4:1 D4:1 E4:1.5 F4:.5 G4:1 D4:1 E4:.5 F#4:.5 G4:1 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:2 G4:1.5 F4:.5 E4:1 D4:1 C4:1 D4:1 E4:1 C4:1 A4:.5 A4:.5 A4:.5 A4:.5 G4:1.5 F4:.5 E4:1 D4:1 C4:2",
+    chords: "C:4 C:4 G:2 C:2 C:1 G:1 C:2 C:4 C:4 G:2 C:2 C:1 G:1 C:2 G:4 C:3 G:1 C:2 D:2 G:1 D:1 G:2 C:4 C:4 F:2 C:2 C:1 G:1 C:2" },
+  { name: "Silent Night", bpm: 104, up: 7, pickup: 0,
+    tune: "G4:1.5 A4:.5 G4:1 E4:3 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 B4:3 C5:2 C5:1 G4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 A4:2 A4:1 C5:1.5 B4:.5 A4:1 G4:1.5 A4:.5 G4:1 E4:3 D5:2 D5:1 F5:1.5 D5:.5 B4:1 C5:3 E5:3 C5:1 G4:1 E4:1 G4:1.5 F4:.5 D4:1 C4:6",
+    chords: "C:3 C:3 C:3 C:3 G:3 G:3 C:3 C:3 F:3 F:3 C:3 C:3 F:3 F:3 C:3 C:3 G:3 G:3 C:3 C:3 C:3 G:3 C:3 C:3" },
+  { name: "O Christmas Tree", bpm: 104, up: 10, pickup: .5,
+    tune: "C4:.5 F4:.75 F4:.25 F4:1.5 G4:.5 A4:.75 A4:.25 A4:1.5 A4:.5 G4:.5 A4:.5 Bb4:1 E4:1 G4:1 F4:1.5 C5:.5 C5:.5 A4:.5 D5:1.5 C5:.5 C5:.5 Bb4:.5 Bb4:1.5 Bb4:.5 Bb4:.5 G4:.5 C5:1.5 Bb4:.5 Bb4:.5 A4:.5 A4:1.5 C4:.5 F4:.75 F4:.25 F4:1.5 G4:.5 A4:.75 A4:.25 A4:1.5 A4:.5 G4:.5 A4:.5 Bb4:1 E4:1 G4:1 F4:2",
+    chords: "F:3 F:3 C:3 C:1 F:2 F:3 Gm:3 C:3 F:3 F:3 F:3 C:3 C:1 F:2" },
+  { name: "Joy to the World", bpm: 88, up: 10, pickup: 0,
+    tune: "D5:1 C#5:.75 B4:.25 A4:1.5 G4:.5 F#4:1 E4:1 D4:1.5 A4:.5 B4:1.5 B4:.5 C#5:1.5 C#5:.5 D5:1.5 D5:.5 D5:.5 C#5:.5 B4:.5 A4:.5 A4:.75 G4:.25 F#4:.5 D5:.5 D5:.5 C#5:.5 B4:.5 A4:.5 A4:.75 G4:.25 F#4:.5 F#4:.5 F#4:.5 F#4:.5 F#4:.5 F#4:.25 G4:.25 A4:1.5 G4:.25 F#4:.25 E4:.5 E4:.5 E4:.5 E4:.25 F#4:.25 G4:1.5 F#4:.25 E4:.25 D4:.5 D5:1 B4:.5 A4:.75 G4:.25 F#4:.5 G4:.5 F#4:1 E4:1 D4:2",
+    chords: "D:2 D:2 D:1 A:1 D:2 G:2 A:2 D:2 D:2 D:2 D:2 D:2 D:2 D:2 A:2 A:2 D:2 D:2 D:1 A:1 D:2" },
+];
+
+const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const pitch = name => STEPS[name[0]] + (name[1] === "#" ? 1 : name[1] === "b" ? -1 : 0);
+const parse = line => line.split(" ").map(item => { const [name, beats] = item.split(":"); return [name, +beats]; });
+
+// One struck tine: a pure tone plus a quick, bright overtone.
+function pluck(ctx, out, midi, at, loud, ring) {
+  const freq = 440 * 2 ** ((midi - 69) / 12);
+  return [[1, loud, ring], [4, loud * .16, ring * .22]].map(([ratio, gain, length]) => {
+    const tone = ctx.createOscillator(), env = ctx.createGain();
+    tone.frequency.value = freq * ratio;
+    env.gain.setValueAtTime(0, at);
+    env.gain.linearRampToValueAtTime(gain, at + .004);
+    env.gain.exponentialRampToValueAtTime(.0001, at + length);
+    tone.connect(env).connect(out);
+    tone.start(at);
+    tone.stop(at + length + .02);
+    return tone;
+  });
+}
+
+// Schedules a whole song and returns its tones and the time it ends.
+function playSong(ctx, out, song, start) {
+  const beat = 60 / song.bpm, tones = [];
+  let at = start;
+  for (const [name, beats] of parse(song.tune)) {
+    const midi = 12 * (+name.at(-1) + 1) + pitch(name) + song.up;
+    tones.push(...pluck(ctx, out, midi, at, .2, 1.5));
+    at += beats * beat;
+  }
+  const end = at;
+  at = start + song.pickup * beat;
+  for (const [name, beats] of parse(song.chords)) {
+    const root = 48 + (pitch(name) + song.up) % 12;
+    tones.push(...pluck(ctx, out, root, at, .13, 1.6));
+    if (beats >= 2) {
+      const third = name.endsWith("m") ? 3 : 4, half = at + (beats === 3 ? 1 : beats / 2) * beat;
+      tones.push(...pluck(ctx, out, root + 12 + third, half, .05, .9), ...pluck(ctx, out, root + 19, half, .05, .9));
+    }
+    at += beats * beat;
+  }
+  return { tones, end };
+}
+
+const MUTE_KEY = "christmas-card-music";
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audio = null, playing = null, song = null, musicOn = true;
+try { musicOn = localStorage.getItem(MUTE_KEY) !== "off"; } catch { /* starts on */ }
+
+function startMusic(delay = 0) {
+  stopMusic();
+  if (!AudioCtx || !musicOn || !song) return;
+  try {
+    audio ??= new AudioCtx();
+    audio.resume(); // phones only allow sound that begins with a tap
+    const volume = audio.createGain();
+    volume.gain.value = 1.2;
+    volume.connect(audio.destination);
+    const run = playing = { volume, tones: [] };
+    const round = start => {
+      const { tones, end } = playSong(audio, volume, song, start);
+      run.tones = tones;
+      // A silent marker ends the round, then the song comes around again.
+      const marker = audio.createOscillator(), hush = audio.createGain();
+      hush.gain.value = 0;
+      marker.connect(hush).connect(volume);
+      marker.start(start);
+      marker.stop(end + 1.6);
+      marker.onended = () => { if (playing === run) round(audio.currentTime + .1); };
+      run.tones.push(marker);
+    };
+    round(audio.currentTime + .08 + delay);
+  } catch { /* no sound on this device: the card still opens */ }
+}
+
+function stopMusic() {
+  if (!playing) return;
+  const { volume, tones } = playing, now = audio.currentTime;
+  playing = null;
+  volume.gain.setValueAtTime(volume.gain.value, now);
+  volume.gain.linearRampToValueAtTime(0, now + .4);
+  tones.forEach(tone => { try { tone.stop(now + .45); } catch { /* already finished */ } });
+}
+
+function pickSong() {
+  const others = SONGS.filter(s => s !== song);
+  song = others[Math.floor(Math.random() * others.length)];
+}
+
 /* ---------- Opening and resealing ---------- */
 const $ = id => document.getElementById(id);
 const scene = $("scene"), card = $("card"), message = $("message"), hinge = $("hinge"), flap = $("flap");
 const intro = $("intro"), hint = $("hint"), openBtn = $("open"), reseal = $("reseal");
+const actions = $("actions"), music = $("music");
 const envelope = [...document.querySelectorAll("[data-envelope]")];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -547,6 +736,9 @@ async function openEnvelope() {
   const lifted = openBtn.matches(":hover") && matchMedia("(hover: hover)").matches;
   openBtn.disabled = true;
 
+  pickSong();
+  startMusic(.5); // must run inside the tap itself
+
   const greeting = drawGreeting();
   $("cover").innerHTML = `<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">${ART[greeting.art]()}</svg>`;
 
@@ -571,13 +763,14 @@ async function openEnvelope() {
   await move(message, "transform", "rotateX(-180deg)", "rotateX(0deg)", 900, "cubic-bezier(.4,0,.25,1.25)");
 
   hint.hidden = true;
-  reseal.hidden = false;
+  actions.hidden = false;
   reseal.focus({ preventScroll: true });
 }
 
 async function sealEnvelope() {
-  if (reseal.hidden) return;
-  reseal.hidden = true;
+  if (actions.hidden) return;
+  actions.hidden = true;
+  stopMusic();
 
   move(card, "transform", y(-.41), y(-.25), 450, "ease-in-out");
   await move(message, "transform", "rotateX(0deg)", "rotateX(-180deg)", 450, "ease-in");
@@ -600,6 +793,48 @@ async function sealEnvelope() {
 
 openBtn.addEventListener("click", openEnvelope);
 reseal.addEventListener("click", sealEnvelope);
+
+music.hidden = !AudioCtx;
+const showMusic = () => music.setAttribute("aria-pressed", musicOn);
+showMusic();
+music.addEventListener("click", () => {
+  musicOn = !musicOn;
+  try { localStorage.setItem(MUTE_KEY, musicOn ? "on" : "off"); } catch { /* fine without it */ }
+  showMusic();
+  musicOn ? startMusic() : stopMusic();
+});
+// Go quiet when the visitor switches app or tab, and carry on when they return.
+document.addEventListener("visibilitychange", () => {
+  if (audio) document.hidden ? audio.suspend() : audio.resume();
+});
+
+/* ---------- Loading cover ---------- */
+(() => {
+  const loader = document.getElementById("loader");
+  if (!loader) return;
+  const main = document.querySelector("main");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const least = calm ? 700 : 1800;   // long enough for the tree to finish
+  const most = calm ? 1500 : 3000;   // stop waiting for fonts
+  const exit = calm ? 200 : 450;
+  let leaving = false;
+
+  function leave() {
+    if (leaving) return;
+    leaving = true;
+    loader.classList.add("loaderOut");
+    setTimeout(() => {               // a timer, so removal never depends on animation events
+      loader.remove();
+      if (main) main.inert = false;
+    }, exit);
+  }
+
+  if (main) main.inert = true;       // set here, so a script failure never leaves the page dead
+  setTimeout(leave, most);
+  const pause = new Promise(done => setTimeout(done, least));
+  void document.body.offsetWidth;    // lay the page out so its fonts are requested before we ask
+  Promise.all([pause, document.fonts && document.fonts.ready]).then(leave, leave);
+})();
 </script>
 </body>
 </html>
