@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Christmas card for you</title>
+<meta name="description" content="Open the envelope. There's a Christmas card inside for you.">
+<meta name="theme-color" content="#0B4034">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 50'%3E%3Crect y='2' width='70' height='46' rx='5' fill='%23CF2B2B'/%3E%3Cpath d='M0 5L35 31L70 5' fill='none' stroke='%23F8E4B8' stroke-width='4'/%3E%3Ccircle cx='35' cy='29' r='9' fill='%23EDB23C'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sansita+Swashed:wght@600;700&family=Sansita:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #0B4034;
+    --red: #CF2B2B;
+    --spruce: #0E4B3E;
+    --mustard: #EDB23C;
+    --mint: #A9D6C5;
+    --snow: #FBFDFC;
+
+    /* Everything in the scene is sized from the envelope's width. */
+    --w: clamp(290px, min(88vw, 54svh), 540px);
+  }
+
+  * { box-sizing: border-box; margin: 0; }
+
+  body {
+    min-height: 100svh;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    padding: 16px 0;
+    overflow-x: hidden;
+    color: var(--snow);
+    font-family: "Sansita", "Trebuchet MS", sans-serif;
+    background: var(--page);
+  }
+
+  .snow { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+  .sprites { position: absolute; width: 0; height: 0; }
+
+  /* ---------- Scene ---------- */
+  .scene {
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) * 1.5);
+  }
+
+  .intro {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--w) * .32);
+    display: grid;
+    place-items: end center;
+    text-align: center;
+  }
+  h1 {
+    font: 700 calc(var(--w) * .088)/1.08 "Sansita Swashed", "Trebuchet MS", cursive;
+    max-width: 13em;
+    text-wrap: balance;
+  }
+
+  /* Keeps passing snow from blurring into the words. */
+  h1, #hint { text-shadow: 0 0 5px var(--page), 0 0 5px var(--page), 0 0 9px var(--page); }
+
+  /* Back, card, pocket and flap are siblings so the card can slide between them. */
+  .back, .pocket, .flap, .open-btn {
+    position: absolute;
+    left: 0;
+    top: calc(var(--w) * .38);
+    width: var(--w);
+    height: calc(var(--w) * .7);
+  }
+  .back svg, .pocket svg, .flap svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    display: block;
+  }
+  .back {
+    z-index: 1;
+    border-radius: calc(var(--w) * .02);
+    box-shadow: 0 calc(var(--w) * .03) calc(var(--w) * .07) rgb(0 20 15 / .5);
+  }
+  .card   { z-index: 2; }
+  .pocket { z-index: 3; pointer-events: none; }
+  .flap   { z-index: 4; pointer-events: none; perspective: calc(var(--w) * 2.6); }
+  .open-btn { z-index: 6; }
+
+  .flap-hinge {
+    position: absolute;
+    inset: 0;
+    transform-origin: 50% 0;
+    transform-style: preserve-3d;
+    transition: transform .25s ease-out;
+  }
+  .flap svg { backface-visibility: hidden; }
+  .flap .inside { transform: rotateX(180deg); transform-origin: 50% 0; }
+
+  .open-btn {
+    appearance: none;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    border-radius: calc(var(--w) * .02);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .open-btn[disabled] { visibility: hidden; }
+  .open-btn:focus-visible, .reseal:focus-visible {
+    outline: 4px solid var(--snow);
+    outline-offset: 5px;
+  }
+  @media (hover: hover) {
+    .scene:has(.open-btn:hover) .flap-hinge { transform: rotateX(16deg); }
+  }
+
+  /* ---------- Card ---------- */
+  .card {
+    position: absolute;
+    left: calc(var(--w) * .05);
+    top: calc(var(--w) * .43);
+    width: calc(var(--w) * .9);
+    height: calc(var(--w) * .6);
+    perspective: calc(var(--w) * 2.6);
+  }
+  .cover, .message {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    box-shadow: 0 calc(var(--w) * .012) calc(var(--w) * .04) rgb(20 30 25 / .28);
+  }
+  .cover {
+    border-radius: calc(var(--w) * .014) calc(var(--w) * .014) 0 0;
+    background: var(--mint);
+  }
+  .cover svg { width: 100%; height: 100%; display: block; }
+
+  /* The lower half starts folded up behind the cover and swings down. */
+  .message {
+    top: 100%;
+    height: 140%;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: calc(var(--w) * .024);
+    padding: 0 calc(var(--w) * .06);
+    text-align: center;
+    color: var(--spruce);
+    background: linear-gradient(#dfe9e5, var(--snow) 7%);
+    border-radius: 0 0 calc(var(--w) * .014) calc(var(--w) * .014);
+    transform-origin: 50% 0;
+    transform: rotateX(-180deg);
+    backface-visibility: hidden;
+  }
+  .message h2 {
+    font: 700 calc(var(--w) * .082)/1.08 "Sansita Swashed", "Trebuchet MS", cursive;
+    color: var(--red);
+    text-wrap: balance;
+  }
+  .message p {
+    font-size: calc(var(--w) * .021 + 9.5px);
+    line-height: 1.42;
+    text-wrap: balance;
+  }
+
+  /* ---------- Below the scene ---------- */
+  .below {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    height: 68px;
+    font-size: 18px;
+  }
+  .below > * { grid-area: 1 / 1; }
+  #hint { transform: translateY(calc(var(--w) * -.34)); } /* sits just under the closed envelope */
+  .reseal {
+    font: 400 18px/1 "Sansita", "Trebuchet MS", sans-serif;
+    color: #0A3A30;
+    background: var(--mustard);
+    border: 0;
+    border-radius: 6px;
+    padding: 15px 22px 13px;
+    cursor: pointer;
+  }
+  .reseal:hover { background: #F7C661; }
+  [hidden] { display: none !important; }
+
+  .bit {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    top: calc(var(--w) * .78);
+    pointer-events: none;
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+
+<canvas class="snow" id="snow" aria-hidden="true"></canvas>
+
+<svg class="sprites" aria-hidden="true">
+  <defs>
+    <symbol id="spark" viewBox="-50 -50 100 100">
+      <path d="M0-50Q5-5 50 0Q5 5 0 50Q-5 5-50 0Q-5-5 0-50Z"/>
+      <path transform="rotate(45) scale(.55)" d="M0-50Q7-7 50 0Q7 7 0 50Q-7 7-50 0Q-7-7 0-50Z"/>
+    </symbol>
+    <pattern id="liner" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="#0E4B3E"/>
+      <use href="#spark" x="6" y="6" width="42" height="42" fill="#F8E4B8"/>
+      <use href="#spark" x="60" y="56" width="30" height="30" fill="#EDB23C"/>
+      <circle cx="76" cy="22" r="5" fill="#FBFDFC"/>
+      <circle cx="26" cy="76" r="5" fill="#FBFDFC"/>
+    </pattern>
+  </defs>
+</svg>
+
+<main>
+  <div class="scene" id="scene">
+    <div class="intro" id="intro"><h1>There’s a Christmas card in here for you</h1></div>
+
+    <div class="back" data-envelope>
+      <svg viewBox="0 0 700 490" aria-hidden="true">
+        <rect width="700" height="490" rx="14" fill="#7F1717"/>
+        <rect x="14" y="0" width="672" height="470" fill="url(#liner)"/>
+      </svg>
+    </div>
+
+    <article class="card" id="card" aria-live="polite">
+      <div class="cover" id="cover" aria-hidden="true"></div>
+      <div class="message" id="message"><h2 id="title"></h2><p id="text"></p></div>
+    </article>
+
+    <div class="pocket" data-envelope>
+      <svg viewBox="0 0 700 490" aria-hidden="true">
+        <path d="M0 8Q4 0 14 8L350 272L686 8Q696 0 700 8V476Q700 490 686 490H14Q0 490 0 476Z" fill="#A61F1F"/>
+        <path d="M6 486L312 232Q350 202 388 232L694 486Q690 490 686 490H14Q10 490 6 486Z" fill="#B92525"/>
+      </svg>
+    </div>
+
+    <div class="flap" id="flap" data-envelope>
+      <div class="flap-hinge" id="hinge">
+        <svg viewBox="0 0 700 490" aria-hidden="true">
+          <path d="M14 0H686Q706 2 692 16L386 284Q350 314 314 284L8 16Q-6 2 14 0Z" fill="#CF2B2B"/>
+          <g transform="translate(350 268)">
+            <path fill="#EDB23C" d="M0-56L13-41L32-46L37-27L55-20L47-2L56 15L40 26L38 45L18 45L5 60L-11 48L-30 51L-35 32L-53 24L-46 6L-56-11L-40-22L-38-42L-18-42Z"/>
+            <use href="#spark" x="-31" y="-30" width="62" height="62" fill="#FBFDFC"/>
+          </g>
+        </svg>
+        <svg class="inside" viewBox="0 0 700 490" aria-hidden="true">
+          <!-- Drawn upwards from the hinge: this face is seen once the flap is open. -->
+          <g transform="scale(1 -1)">
+            <path d="M14 0H686Q706 2 692 16L386 284Q350 314 314 284L8 16Q-6 2 14 0Z" fill="#A61F1F"/>
+            <path d="M34 0H666L378 262Q350 284 322 262Z" fill="url(#liner)"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <button class="open-btn" id="open" type="button" aria-label="Open the envelope"></button>
+  </div>
+
+  <div class="below">
+    <p id="hint">Tap the envelope to open it</p>
+    <button class="reseal" id="reseal" type="button" aria-describedby="message" hidden>Seal it back up</button>
+  </div>
+</main>
+
+<script>
+/* =====================================================================
+   GREETINGS: add, remove or reword these freely.
+   art can be: tree, baubles, house, bird, candles, mug
+   Keep text under about 200 characters so it fits on a phone.
+   ===================================================================== */
+const GREETINGS = [
+  { art: "tree", title: "Merry Christmas!", text: "I hope today finds you warm, well fed and close to people who love you. Thank you for the kindness you carry into every room. My year was better because you were in it." },
+  { art: "tree", title: "Look under the tree", text: "The best thing about Christmas isn’t wrapped. It’s people like you. If I could put one thing under your tree, it would be the feeling of knowing just how much you matter to me." },
+  { art: "tree", title: "Stay up late", text: "Leave the tree lights on a little longer tonight and let the house go quiet. Think of everything you made it through this year. I’m so proud of you. Merry Christmas." },
+  { art: "tree", title: "O Christmas tree", text: "Every ornament holds a memory, and some of my favourites have you in them. I hope this Christmas gives you a few more worth keeping, and that I’m around for some of them." },
+
+  { art: "baubles", title: "Shine on", text: "You make ordinary days feel like something to celebrate, and I don’t think you know you’re doing it. So let me say it plainly this Christmas: the world is brighter with you in it." },
+  { art: "baubles", title: "Handle with care", text: "You look after so many people, often without being asked. This Christmas, I hope someone looks after you. You deserve the same gentleness you give to everyone else." },
+  { art: "baubles", title: "Have a ball", text: "Laugh until your sides hurt. Take the second helping. Hug people a little longer than usual. These are the days we’ll miss one day, and I’m so glad you’re in mine. Merry Christmas!" },
+  { art: "baubles", title: "All the trimmings", text: "I wish you a full table, a full heart and a day with nothing to worry about. You’ve given so much of yourself this year. May this Christmas give some of it back to you." },
+
+  { art: "house", title: "Home for Christmas", text: "Home isn’t always a place. Sometimes it’s a voice, a laugh, or someone who saves you a seat. Wherever you are this Christmas, please know you have a place in my heart." },
+  { art: "house", title: "Warm inside", text: "I hope your home is full of warmth tonight, and your heart even more so. If it ever feels cold or quiet, remember that someone out here cares about you. Merry Christmas." },
+  { art: "house", title: "Silent night", text: "When the day is over and everything goes still, I hope you feel at peace. You did your best this year, and your best was enough. Sleep well, and have a merry Christmas." },
+  { art: "house", title: "A light in the window", text: "If this year was a long one, I hope Christmas feels like coming in from the cold. You don’t have to carry everything alone. There’s always a light on for you here." },
+
+  { art: "bird", title: "A little bird told me", text: "It said you’ve been stronger this year than anyone knows. It said you kept going on the hard days too. I believe every word, and I’m so proud of you. Merry Christmas!" },
+  { art: "bird", title: "Sing it badly", text: "Sing the wrong words at the top of your voice. Joy was never about getting it right. I hope this Christmas makes you laugh the way you make other people laugh." },
+  { art: "bird", title: "Peace to you", text: "I wish you a calm morning, a light heart and nowhere you need to be. Whatever you’ve been worrying about, I hope you can set it down for today. You’ve earned the rest. Merry Christmas." },
+  { art: "bird", title: "Just a quick note", text: "I thought of you today and didn’t want to keep it to myself. Thank you for being part of my life. I may not say it often, but I’m grateful for you, at Christmas and all year." },
+
+  { art: "candles", title: "Make a wish", text: "I already made mine, and it was for you. I hope the thing you’ve been quietly hoping for finds its way to you soon. You’ve waited with so much grace. Merry Christmas." },
+  { art: "candles", title: "Merry and bright", text: "Even one small candle changes a dark room, and you’ve been that light for more people than you realise. I hope this Christmas, all of that warmth comes back to you." },
+  { art: "candles", title: "Raise a glass", text: "To everyone at the table, and to everyone we wish were there. The ones we miss are part of Christmas too, because love doesn’t leave. I’m holding you close in my heart today." },
+  { art: "candles", title: "Glow a little", text: "You got through all of it this year, even the parts you never told anyone about. Sit down, get warm and breathe. I’m so glad you’re here. Merry Christmas." },
+
+  { art: "mug", title: "Extra marshmallows", text: "Life doesn’t always give you the sweet parts, so take extra today. You deserve good things, and you don’t have to earn them. Merry Christmas from someone who cares about you." },
+  { art: "mug", title: "Warm wishes", text: "If I could, I’d hand you this mug myself, sit beside you and ask how you really are. Until then, here’s a warm hug in a card. You are loved. Merry Christmas." },
+  { art: "mug", title: "Take it slow", text: "The year asked a lot of you. Today asks nothing. Stay in your pyjamas, hold something warm and let yourself be happy. You’re allowed to. Merry Christmas." },
+  { art: "mug", title: "Cheers to you", text: "For every kindness you thought nobody noticed: I noticed. The world needs more people like you, and I’m lucky to know one. Have the merry Christmas you deserve." },
+];
+
+/* ---------- Illustrations ---------- */
+const C = { cream: "#F8E4B8", red: "#CF2B2B", spruce: "#0E4B3E", mustard: "#EDB23C", mint: "#A9D6C5", snow: "#FBFDFC", dusk: "#245C73" };
+const spark = (x, y, size, fill) => `<use href="#spark" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}" fill="${fill}"/>`;
+const dot = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/>`;
+const bg = fill => `<rect width="600" height="400" fill="${fill}"/>`;
+const flakes = [[52, 60, 6], [118, 150, 4], [70, 250, 5], [190, 48, 4], [420, 52, 5], [545, 96, 6], [500, 190, 4], [560, 270, 5]]
+  .map(([x, y, r]) => dot(x, y, r, C.snow)).join("");
+
+const sideTree = (x, y, h, fill) =>
+  `<path d="M${x} ${y - h}L${x + h * .28} ${y}H${x - h * .28}Z" fill="${fill}"/><path d="M${x} ${y - h}V${y + 14}" stroke="${C.snow}" stroke-width="4"/>`;
+
+const candle = (x, top, w, fill, stripe) => `
+  <rect x="${x - w / 2}" y="${top}" width="${w}" height="${322 - top}" fill="${fill}"/>
+  <path d="M${x - w / 2} ${top + 40}l${w} -22v18l${-w} 22zM${x - w / 2} ${top + 90}l${w} -22v18l${-w} 22z" fill="${stripe}"/>
+  <path d="M${x} ${top}v-14" stroke="${C.spruce}" stroke-width="4"/>
+  <path d="M${x} ${top - 78}Q${x + 30} ${top - 34} ${x} ${top - 10}Q${x - 30} ${top - 34} ${x} ${top - 78}Z" fill="${C.mustard}"/>
+  <path d="M${x} ${top - 46}Q${x + 13} ${top - 24} ${x} ${top - 12}Q${x - 13} ${top - 24} ${x} ${top - 46}Z" fill="${C.snow}"/>`;
+
+const ART = {
+  tree: () => bg(C.mustard) + flakes +
+    sideTree(110, 340, 150, C.mint) + sideTree(492, 340, 176, C.red) +
+    `<path d="M0 352Q300 306 600 352V400H0Z" fill="${C.snow}"/>
+     <rect x="286" y="318" width="28" height="44" fill="${C.red}"/>
+     <path d="M300 70L388 172H212Z M300 128L418 248H182Z M300 194L448 328H152Z" fill="${C.spruce}"/>
+     <path d="M232 172Q300 200 368 172M204 248Q300 286 396 248" fill="none" stroke="${C.mint}" stroke-width="6" stroke-linecap="round"/>` +
+    dot(276, 150, 10, C.cream) + dot(322, 222, 12, C.red) + dot(250, 232, 9, C.mustard) +
+    dot(214, 306, 12, C.cream) + dot(296, 298, 10, C.mustard) + dot(378, 304, 12, C.red) + dot(350, 160, 7, C.mustard) +
+    spark(300, 62, 92, C.snow),
+
+  baubles: () => bg(C.red) +
+    spark(66, 300, 50, C.cream) + spark(540, 322, 62, C.mustard) + spark(222, 66, 36, C.cream) + spark(402, 84, 44, C.snow) +
+    `<g stroke="${C.snow}" stroke-width="4"><path d="M142 0V112M306 0V166M474 0V92"/></g>
+     <g fill="${C.mustard}"><rect x="128" y="106" width="28" height="18"/><rect x="291" y="160" width="30" height="18"/><rect x="460" y="86" width="28" height="18"/></g>
+     <circle cx="142" cy="184" r="62" fill="${C.mint}"/>
+     <path d="M81 172L101 194L121 172L142 194L163 172L183 194L203 172V198L183 220L163 198L142 220L121 198L101 220L81 198Z" fill="${C.spruce}"/>
+     <path d="M306 176Q386 246 306 366Q226 246 306 176Z" fill="${C.cream}"/>
+     <path d="M306 176Q340 246 306 366Q272 246 306 176Z" fill="${C.snow}"/>
+     <path d="M474 102L540 176L474 250L408 176Z" fill="${C.spruce}"/>
+     <path d="M408 176H540L474 250Z" fill="${C.mustard}"/>` +
+    spark(474, 176, 58, C.snow),
+
+  house: () => bg(C.dusk) + flakes + spark(478, 82, 84, C.mustard) +
+    `<path d="M0 316Q160 262 330 312T600 296V400H0Z" fill="${C.mint}"/>` +
+    sideTree(96, 326, 138, "#1F7563") + sideTree(520, 330, 160, "#1F7563") + sideTree(452, 340, 104, C.cream) +
+    `<rect x="342" y="118" width="34" height="76" fill="${C.cream}"/><rect x="336" y="108" width="46" height="16" fill="${C.snow}"/>
+     <path d="M206 216L300 126L394 216V344H206Z" fill="${C.red}"/>
+     <path d="M176 228L300 106L424 228L406 244L300 142L194 244Z" fill="${C.snow}"/>
+     <rect x="226" y="244" width="48" height="48" fill="${C.mustard}"/><path d="M250 244V292M226 268H274" stroke="${C.red}" stroke-width="5"/>
+     <path d="M308 344V266Q333 236 358 266V344Z" fill="${C.cream}"/>
+     <circle cx="300" cy="196" r="15" fill="${C.mustard}"/>
+     <circle cx="333" cy="286" r="12" fill="none" stroke="${C.spruce}" stroke-width="7"/>
+     <path d="M0 352Q300 322 600 352V400H0Z" fill="${C.snow}"/>`,
+
+  bird: () => bg(C.mint) + flakes +
+    `<path d="M40 322Q250 268 580 306" fill="none" stroke="${C.spruce}" stroke-width="12" stroke-linecap="round"/>
+     <g fill="${C.spruce}">
+       <path d="M108 304Q92 252 132 226Q152 268 122 302Z"/><path d="M152 300Q172 252 214 258Q204 300 160 304Z"/>
+       <path d="M474 298Q470 248 512 232Q524 272 488 300Z"/><path d="M516 302Q546 264 582 280Q566 312 522 306Z"/>
+     </g>` +
+    dot(136, 318, 13, C.red) + dot(160, 330, 13, C.red) + dot(500, 322, 13, C.red) +
+    `<path d="M322 268V298M352 266V296" stroke="${C.mustard}" stroke-width="7" stroke-linecap="round"/>
+     <path d="M260 222L150 176L166 212L132 214L254 262Z" fill="${C.spruce}"/>
+     <path d="M226 226Q236 144 318 132Q330 78 384 82Q438 88 438 148Q440 276 330 276Q252 276 226 226Z" fill="${C.red}"/>
+     <path d="M434 176Q424 270 338 275Q352 200 434 176Z" fill="${C.cream}"/>
+     <path d="M248 214Q290 156 362 184Q346 246 282 244Q258 240 248 214Z" fill="${C.spruce}"/>
+     <path d="M270 214Q304 188 340 196M284 230Q308 214 330 216" fill="none" stroke="${C.mint}" stroke-width="5" stroke-linecap="round"/>
+     <path d="M436 122L484 138L437 154Z" fill="${C.mustard}"/>
+     <circle cx="398" cy="126" r="11" fill="${C.snow}"/><circle cx="401" cy="126" r="5.5" fill="${C.spruce}"/>
+     <path d="M352 94Q360 40 412 54Q432 62 428 100Q388 74 352 94Z" fill="${C.spruce}"/>
+     <path d="M346 98Q388 72 436 106" fill="none" stroke="${C.snow}" stroke-width="13" stroke-linecap="round"/>` +
+    dot(416, 50, 13, C.snow),
+
+  candles: () => bg(C.mint) +
+    spark(78, 110, 66, C.snow) + spark(524, 86, 78, C.snow) + spark(546, 236, 36, C.red) + spark(56, 236, 32, C.red) +
+    candle(190, 184, 48, C.snow, C.cream) + candle(300, 112, 54, C.red, C.snow) + candle(410, 160, 48, C.spruce, C.cream) +
+    `<path d="M92 318H508Q494 372 430 372H170Q106 372 92 318Z" fill="${C.mustard}"/>
+     <g fill="${C.spruce}">
+       <path d="M244 318Q190 270 128 306Q176 350 244 318Z"/><path d="M356 318Q410 270 472 306Q424 350 356 318Z"/>
+       <path d="M300 322Q262 282 220 306Q256 348 300 322Z"/><path d="M300 322Q338 282 380 306Q344 348 300 322Z"/>
+     </g>` +
+    dot(282, 326, 14, C.red) + dot(318, 326, 14, C.red) + dot(300, 304, 14, C.red),
+
+  mug: () => bg(C.mustard) +
+    spark(86, 116, 72, C.snow) + spark(520, 104, 54, C.snow) + spark(74, 268, 34, C.red) + spark(540, 236, 34, C.red) +
+    `<g fill="none" stroke="${C.snow}" stroke-width="9" stroke-linecap="round">
+       <path d="M240 98Q222 74 240 52T240 14"/><path d="M296 90Q278 64 296 40T296 0"/><path d="M352 98Q334 74 352 52T352 14"/>
+     </g>
+     <rect y="344" width="600" height="56" fill="${C.spruce}"/>
+     <path d="M392 196H436Q474 200 470 246Q464 298 384 300" fill="none" stroke="${C.red}" stroke-width="24"/>
+     <g fill="${C.snow}"><rect x="214" y="122" width="52" height="46" rx="9" transform="rotate(-9 240 145)"/><rect x="326" y="120" width="52" height="46" rx="9" transform="rotate(11 352 143)"/></g>
+     <rect x="270" y="112" width="54" height="50" rx="9" fill="${C.cream}"/>
+     <path d="M186 150H406V300Q406 350 356 350H236Q186 350 186 300Z" fill="${C.red}"/>
+     <path d="M186 150H406V172Q390 196 374 172Q356 214 338 172Q320 190 302 172Q284 220 264 172Q246 194 228 172Q206 206 186 172Z" fill="${C.snow}"/>` +
+    spark(296, 266, 92, C.cream) +
+    `<path d="M140 344H452L436 362H156Z" fill="${C.snow}"/>`,
+};
+
+/* ---------- Picking a card ----------
+   A shuffled pile per device: every greeting comes up once before any repeats. */
+const PILE_KEY = "christmas-card-pile";
+let pile = [], lastDrawn = -1;
+try {
+  const saved = JSON.parse(localStorage.getItem(PILE_KEY));
+  if (Array.isArray(saved)) pile = saved.filter(i => GREETINGS[i]);
+} catch { /* storage blocked: the pile just lives for this visit */ }
+
+function drawGreeting() {
+  if (!pile.length) {
+    pile = GREETINGS.map((_, i) => i);
+    for (let i = pile.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pile[i], pile[j]] = [pile[j], pile[i]];
+    }
+    // Don't start a new pile with the card that was just shown.
+    if (pile.length > 1 && pile.at(-1) === lastDrawn) pile.unshift(pile.pop());
+  }
+  lastDrawn = pile.pop();
+  try { localStorage.setItem(PILE_KEY, JSON.stringify(pile)); } catch { /* fine without it */ }
+  return GREETINGS[lastDrawn];
+}
+
+/* ---------- Opening and resealing ---------- */
+const $ = id => document.getElementById(id);
+const scene = $("scene"), card = $("card"), message = $("message"), hinge = $("hinge"), flap = $("flap");
+const intro = $("intro"), hint = $("hint"), openBtn = $("open"), reseal = $("reseal");
+const envelope = [...document.querySelectorAll("[data-envelope]")];
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+const y = n => `translateY(calc(var(--w) * ${n}))`;
+
+// Animate one property and leave the element at its final value.
+function move(el, prop, from, to, ms, easing = "cubic-bezier(.3,.7,.3,1)") {
+  el.style[prop] = to;
+  if (calm.matches) return Promise.resolve();
+  // Waiting on the animation itself keeps the steps in order on slow phones.
+  return el.animate({ [prop]: [from, to] }, { duration: ms, easing }).finished;
+}
+
+function scatter() {
+  if (calm.matches) return;
+  const colours = [C.red, C.mustard, C.snow, C.mint];
+  for (let i = 0; i < 22; i++) {
+    const size = 12 + Math.random() * 22;
+    const bit = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    bit.setAttribute("class", "bit");
+    bit.setAttribute("width", size);
+    bit.setAttribute("height", size);
+    bit.setAttribute("aria-hidden", "true");
+    bit.innerHTML = `<use href="#spark" width="${size}" height="${size}" fill="${colours[i % 4]}"/>`;
+    scene.append(bit);
+    const x = (Math.random() - .5) * 1.25, up = -.35 - Math.random() * .4, spin = (Math.random() - .5) * 500;
+    const at = (px, py, r) => `translate(calc(var(--w) * ${px}), calc(var(--w) * ${py})) rotate(${r}deg)`;
+    const ms = 1500 + Math.random() * 900;
+    bit.animate([
+      { transform: at(0, 0, 0), opacity: 1, easing: "cubic-bezier(.1,.7,.4,1)" },
+      { transform: at(x * .8, up, spin * .5), opacity: 1, offset: .35, easing: "cubic-bezier(.5,0,.8,.6)" },
+      { transform: at(x, up + .85, spin), opacity: 0 },
+    ], { duration: ms });
+    setTimeout(() => bit.remove(), ms);
+  }
+}
+
+/* ---------- Snowfall ----------
+   Falls behind the envelope; opening it blows the nearby flakes outwards. */
+const sky = $("snow"), ink = sky.getContext("2d");
+let flakesNow = [], skyW = 0, skyH = 0, lastTick = 0;
+
+function newFlake() {
+  const near = Math.random(); // 0 is far away: smaller, slower, fainter
+  return {
+    x: Math.random() * skyW, y: Math.random() * skyH,
+    r: 1.2 + near * 3, fall: 22 + near * 48, alpha: .35 + near * .45,
+    sway: 8 + Math.random() * 16, phase: Math.random() * 6.3, vx: 0, vy: 0,
+  };
+}
+
+function sizeSky() {
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  const oldW = skyW || innerWidth, oldH = skyH || innerHeight;
+  skyW = innerWidth; skyH = innerHeight;
+  sky.width = skyW * ratio; sky.height = skyH * ratio;
+  ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const count = Math.round(Math.min(170, Math.max(45, skyW * skyH / 6500)));
+  flakesNow.length = Math.min(flakesNow.length, count);
+  flakesNow.forEach(f => { f.x *= skyW / oldW; f.y *= skyH / oldH; });
+  while (flakesNow.length < count) flakesNow.push(newFlake());
+  paintSnow();
+}
+
+function paintSnow() {
+  ink.clearRect(0, 0, skyW, skyH);
+  ink.fillStyle = C.snow;
+  for (const f of flakesNow) {
+    ink.globalAlpha = f.alpha;
+    ink.beginPath();
+    ink.arc(f.x, f.y, f.r, 0, 6.3);
+    ink.fill();
+  }
+}
+
+function snowTick(now) {
+  if (calm.matches) return; // still snow for people who prefer less motion
+  const dt = Math.min((now - lastTick) / 1000, .05);
+  lastTick = now;
+  const drag = Math.exp(-1.5 * dt);
+  for (const f of flakesNow) {
+    f.vx *= drag; f.vy *= drag;
+    f.x += (Math.sin(now / 1100 + f.phase) * f.sway + f.vx) * dt;
+    f.y += (f.fall + f.vy) * dt;
+    if (f.y > skyH + 6) { f.y = -6; f.x = Math.random() * skyW; }
+    if (f.x < -8) f.x = skyW + 8; else if (f.x > skyW + 8) f.x = -8;
+  }
+  paintSnow();
+  requestAnimationFrame(snowTick);
+}
+const startSnow = () => { lastTick = performance.now(); requestAnimationFrame(snowTick); };
+
+function gust() {
+  if (calm.matches) return;
+  const box = scene.getBoundingClientRect();
+  const cx = box.left + box.width / 2, cy = box.top + box.height * .55;
+  for (const f of flakesNow) {
+    const dx = f.x - cx, dy = f.y - cy, away = Math.hypot(dx, dy) || 1;
+    const force = 620 * Math.exp(-away / (box.width * 1.1));
+    f.vx += dx / away * force;
+    f.vy += dy / away * force - force * .35;
+  }
+}
+
+addEventListener("resize", sizeSky);
+calm.addEventListener("change", () => { if (!calm.matches) startSnow(); });
+sizeSky();
+startSnow();
+
+async function openEnvelope() {
+  if (openBtn.disabled) return;
+  const lifted = openBtn.matches(":hover") && matchMedia("(hover: hover)").matches;
+  openBtn.disabled = true;
+
+  const greeting = drawGreeting();
+  $("cover").innerHTML = `<svg viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice">${ART[greeting.art]()}</svg>`;
+
+  hint.style.visibility = "hidden";
+  move(intro, "opacity", 1, 0, 250);
+
+  // Flap folds back while the envelope drops to make room for the card.
+  hinge.style.transition = "none";
+  move(card, "transform", y(0), y(.4), 700);
+  envelope.forEach(el => move(el, "transform", y(0), y(.4), 700));
+  await move(hinge, "transform", `rotateX(${lifted ? 16 : 0}deg)`, "rotateX(180deg)", 700, "cubic-bezier(.45,.05,.3,1)");
+  flap.style.zIndex = 1;
+
+  scatter();
+  gust();
+  await move(card, "transform", y(.4), y(-.25), 850, "cubic-bezier(.3,.6,.3,1)");
+  card.style.zIndex = 4;
+  move(card, "transform", y(-.25), y(-.41), 600, "ease-in-out");
+
+  $("title").textContent = greeting.title;
+  $("text").textContent = greeting.text;
+  await move(message, "transform", "rotateX(-180deg)", "rotateX(0deg)", 900, "cubic-bezier(.4,0,.25,1.25)");
+
+  hint.hidden = true;
+  reseal.hidden = false;
+  reseal.focus({ preventScroll: true });
+}
+
+async function sealEnvelope() {
+  if (reseal.hidden) return;
+  reseal.hidden = true;
+
+  move(card, "transform", y(-.41), y(-.25), 450, "ease-in-out");
+  await move(message, "transform", "rotateX(0deg)", "rotateX(-180deg)", 450, "ease-in");
+  $("title").textContent = $("text").textContent = "";
+  card.style.zIndex = "";
+  await move(card, "transform", y(-.25), y(.4), 500, "ease-in-out");
+
+  flap.style.zIndex = "";
+  move(card, "transform", y(.4), y(0), 500);
+  envelope.forEach(el => move(el, "transform", y(.4), y(0), 500));
+  move(intro, "opacity", 0, 1, 500);
+  await move(hinge, "transform", "rotateX(180deg)", "rotateX(0deg)", 500, "ease-in-out");
+
+  hinge.style.transform = hinge.style.transition = "";
+  hint.hidden = false;
+  hint.style.visibility = "";
+  openBtn.disabled = false;
+  openBtn.focus({ preventScroll: true });
+}
+
+openBtn.addEventListener("click", openEnvelope);
+reseal.addEventListener("click", sealEnvelope);
+</script>
+</body>
+</html>
